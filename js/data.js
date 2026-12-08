@@ -3,14 +3,15 @@ window.REDEOI_CONFIG = {
   brandName: 'redeoi.com',
   tagline: 'Aquisições & Negócios Imobiliários',
   whatsappNumber: '5511999999999', // Substitua pelo WhatsApp oficial com DDI + DDD (somente números)
-  contactEmail: 'mesa@redeoi.com',
+  contactEmail: 'redeoi@gmail.com',
   usdRate: 5.78, // Taxa de conversão referencial BRL -> USD para exibição na vitrine
+  eurRate: 6.25, // Taxa referencial EUR -> BRL usada apenas para ordenação
   tickerItems: [
-    { label: 'SOJA (CBOT)', value: 'US$ 11,42/bu', change: '+0,84%', up: true },
-    { label: 'AÇÚCAR ICUMSA 45', value: 'US$ 498/MT', change: '+1,12%', up: true },
-    { label: 'MILHO B3', value: 'R$ 68,40/sc', change: '+0,45%', up: true },
-    { label: 'CAFÉ ARÁBICA', value: 'US$ 248,50/lb', change: '-0,32%', up: false },
-    { label: 'MINÉRIO 62% Fe', value: 'US$ 104,20/MT', change: '+0,68%', up: true },
+    { label: 'AÇÚCAR ICUMSA 45', value: 'A partir de € 10 Mi', change: 'Exportação', up: true },
+    { label: 'SOJA (EXPORTAÇÃO)', value: 'Valor a combinar', change: 'FOB / CIF', up: true },
+    { label: 'MILHO AMARELO', value: 'Valor a combinar', change: 'Safra', up: true },
+    { label: 'CAFÉ ARÁBICA', value: 'Valor a combinar', change: 'Origem', up: true },
+    { label: 'MINÉRIO & METAIS', value: 'Valor a combinar', change: 'Sob Consulta', up: true },
     { label: 'USD / BRL PTAX', value: 'R$ 5,78', change: 'Ref. Mesa', up: true }
   ]
 };
@@ -25,6 +26,7 @@ window.REDEOI_ASSETS = [
     location: 'Sorriso, MT • Brasil',
     badge: 'Mandato Exclusivo',
     tags: ['Off-Market', 'CAR / GEO OK', 'Dupla Safra'],
+    priceMode: 'standard',
     priceBRL: 264000000,
     unitLabel: 'Porteira Fechada',
     isCommodity: false,
@@ -57,18 +59,20 @@ window.REDEOI_ASSETS = [
     location: 'Porto de Santos, SP • FOB / CIF',
     badge: 'Pronto Embarque',
     tags: ['Exportação FOB/CIF', 'SGS / Intertek', 'Contrato Spot/12m'],
-    priceBRL: 28784400, // Ref. lote 10.000 MT (~US$ 498/MT * 10.000 * 5.78)
-    unitLabel: 'por lote de 10.000 MT',
+    priceMode: 'eur_from',
+    priceEUR: 10000000,
+    priceBRL: 0,
+    unitLabel: 'Lote institucional exportação',
     isCommodity: true,
     minOrder: 1,
     orderStep: 1,
-    orderUnit: 'lote (10.000 MT)',
+    orderUnit: 'lote exportação',
     yieldInfo: 'Origem Usina SP/PR',
     image: 'assets/asset-porto-commodities.jpg',
     featured: true,
     specs: [
       { label: 'Especificação', value: 'ICUMSA 45 RBU' },
-      { label: 'Lote Mínimo', value: '10.000 MT' },
+      { label: 'Operação Mínima', value: 'A partir de € 10 Mi' },
       { label: 'Modalidade', value: 'FOB Santos / CIF' },
       { label: 'Pagamento', value: 'DLC / SBLC MT700' }
     ],
@@ -78,7 +82,7 @@ window.REDEOI_ASSETS = [
       'Procedimento padrão: ICPO + BCL/RWA + FCO + SPA'
     ],
     description:
-      'Lote institucional de Açúcar Cristal Branco refinado padrão exportação (ICUMSA 45), ensacado em 50kg ou Big Bags de 1.000kg. Operação estruturada com garantias bancárias internacionais e acompanhamento integral da mesa redeoi.com.'
+      'Lote institucional de Açúcar Cristal Branco refinado padrão exportação (ICUMSA 45), ensacado em 50kg ou Big Bags de 1.000kg, para operações a partir de 10 milhões de euros. Estruturação completa com garantias bancárias internacionais e acompanhamento integral da mesa redeoi.com.'
   },
   {
     id: 'ROI-IMV-029',
@@ -89,6 +93,7 @@ window.REDEOI_ASSETS = [
     location: 'Itaim Bibi / Faria Lima, SP',
     badge: 'Renda Imediata',
     tags: ['Pronto para Escritura', 'Renda Passiva', 'LEED Gold'],
+    priceMode: 'standard',
     priceBRL: 48500000,
     unitLabel: 'Valor do Ativo',
     isCommodity: false,
@@ -121,8 +126,9 @@ window.REDEOI_ASSETS = [
     location: 'Paranaguá, PR / Santos, SP',
     badge: 'Lote Verificado',
     tags: ['Exportação FOB/CIF', 'SGS / Intertek', 'Contrato Anual'],
-    priceBRL: 30056000, // Ref. lote 12.500 MT (~US$ 416/MT)
-    unitLabel: 'por lote de 12.500 MT',
+    priceMode: 'negotiable',
+    priceBRL: 0,
+    unitLabel: 'Sob consulta na mesa',
     isCommodity: true,
     minOrder: 1,
     orderStep: 1,
@@ -153,6 +159,7 @@ window.REDEOI_ASSETS = [
     location: 'Norte de Minas Gerais, MG',
     badge: 'Off-Market',
     tags: ['Off-Market', 'Renda Passiva', 'PPA Longo Prazo'],
+    priceMode: 'standard',
     priceBRL: 162000000,
     unitLabel: '100% Equity / SPE',
     isCommodity: false,
@@ -185,8 +192,9 @@ window.REDEOI_ASSETS = [
     location: 'Sul de Minas / Porto de Santos',
     badge: 'Origem Direta',
     tags: ['Exportação FOB/CIF', 'Peneira 17/18', 'Rastreável'],
-    priceBRL: 6450000, // Ref. lote 3.000 sacas 60kg (~R$ 2.150/sc)
-    unitLabel: 'por lote de 3.000 sacas',
+    priceMode: 'negotiable',
+    priceBRL: 0,
+    unitLabel: 'Sob consulta na mesa',
     isCommodity: true,
     minOrder: 1,
     orderStep: 1,
@@ -217,6 +225,7 @@ window.REDEOI_ASSETS = [
     location: 'Cajamar / Rod. Anhanguera, SP',
     badge: 'Alta Liquidez',
     tags: ['Pronto para Escritura', 'Renda Passiva', 'Cross-Docking'],
+    priceMode: 'standard',
     priceBRL: 148000000,
     unitLabel: 'Valor do Ativo',
     isCommodity: false,
@@ -249,8 +258,9 @@ window.REDEOI_ASSETS = [
     location: 'Barcarena, PA / Santos, SP',
     badge: 'Contrato Safra',
     tags: ['Exportação FOB/CIF', 'SGS / Intertek', 'Mercado Interno/Ext'],
-    priceBRL: 17100000, // Ref. lote 15.000 MT (~R$ 1.140/MT)
-    unitLabel: 'por lote de 15.000 MT',
+    priceMode: 'negotiable',
+    priceBRL: 0,
+    unitLabel: 'Sob consulta na mesa',
     isCommodity: true,
     minOrder: 1,
     orderStep: 1,
@@ -281,6 +291,7 @@ window.REDEOI_ASSETS = [
     location: 'Goiás & Mato Grosso • Multi-site',
     badge: 'Confidencial',
     tags: ['Off-Market', 'EBITDA Positivo', 'M&A Integral/Parcial'],
+    priceMode: 'standard',
     priceBRL: 195000000,
     unitLabel: 'Valuation Referencial',
     isCommodity: false,

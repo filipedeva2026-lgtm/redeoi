@@ -99,6 +99,48 @@
     }).format(brlAmount);
   }
 
+  function formatEUR(eurAmount) {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'EUR',
+      maximumFractionDigits: 0
+    }).format(eurAmount);
+  }
+
+  function formatAssetPrice(asset, qty = 1) {
+    if (asset.priceMode === 'negotiable') {
+      return {
+        main: 'Valor a combinar',
+        sub: asset.unitLabel || 'Sob consulta na mesa',
+        modalSub: 'Cotação personalizada sob consulta na mesa'
+      };
+    }
+
+    if (asset.priceMode === 'eur_from') {
+      const totalEUR = (asset.priceEUR || 10000000) * qty;
+      const millions = Math.round(totalEUR / 1000000);
+      return {
+        main: `A partir de € ${millions} milhões`,
+        sub: qty > 1 ? `${qty} lotes • ${formatEUR(totalEUR)}` : asset.unitLabel,
+        modalSub: `${formatEUR(totalEUR)} • ${asset.unitLabel}`
+      };
+    }
+
+    const totalBRL = asset.priceBRL * qty;
+    const altCurrency = state.currency === 'BRL' ? 'USD' : 'BRL';
+    return {
+      main: formatMoney(totalBRL, state.currency),
+      sub: asset.unitLabel,
+      modalSub: `${asset.unitLabel} (≈ ${formatMoney(totalBRL, altCurrency)})`
+    };
+  }
+
+  function getSortPriceBRL(asset) {
+    if (asset.priceMode === 'negotiable') return null;
+    if (asset.priceMode === 'eur_from') return (asset.priceEUR || 10000000) * (CONFIG.eurRate || 6.25);
+    return asset.priceBRL;
+  }
+
   let toastTimer = null;
   function showToast(message) {
     els.toast.textContent = message;
@@ -147,9 +189,23 @@
     });
 
     if (state.sort === 'price-asc') {
-      list.sort((a, b) => a.priceBRL - b.priceBRL);
+      list.sort((a, b) => {
+        const pa = getSortPriceBRL(a);
+        const pb = getSortPriceBRL(b);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return pa - pb;
+      });
     } else if (state.sort === 'price-desc') {
-      list.sort((a, b) => b.priceBRL - a.priceBRL);
+      list.sort((a, b) => {
+        const pa = getSortPriceBRL(a);
+        const pb = getSortPriceBRL(b);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return pb - pa;
+      });
     } else if (state.sort === 'code') {
       list.sort((a, b) => a.id.localeCompare(b.id));
     } else {
@@ -180,6 +236,7 @@
       .map((asset) => {
         const inDesk = isInDesk(asset.id);
         const topSpecs = asset.specs.slice(0, 2);
+        const priceInfo = formatAssetPrice(asset, 1);
 
         return `
         <article class="asset-card" data-id="${asset.id}">
@@ -217,8 +274,8 @@
 
             <div class="asset-card__footer">
               <div class="asset-card__price-row">
-                <span class="asset-card__price">${formatMoney(asset.priceBRL)}</span>
-                <span class="asset-card__unit">${asset.unitLabel}</span>
+                <span class="asset-card__price">${priceInfo.main}</span>
+                <span class="asset-card__unit">${priceInfo.sub}</span>
               </div>
 
               <div class="asset-card__actions">
@@ -289,11 +346,62 @@
     saveDesk();
   }
 
-  function getDeskTotalBRL() {
-    return state.desk.reduce((sum, entry) => {
+  function getDeskTotals() {
+    let totalBRL = 0;
+    let totalEUR = 0;
+    let negotiableCount = 0;
+
+    state.desk.forEach((entry) => {
       const asset = ASSETS.find((a) => a.id === entry.id);
-      return asset ? sum + asset.priceBRL * entry.qty : sum;
-    }, 0);
+      if (!asset) return;
+      if (asset.priceMode === 'negotiable') {
+        negotiableCount += 1;
+      } else if (asset.priceMode === 'eur_from') {
+        totalEUR += (asset.priceEUR || 10000000) * entry.qty;
+      } else {
+        totalBRL += asset.priceBRL * entry.qty;
+      }
+    });
+
+    return { totalBRL, totalEUR, negotiableCount };
+  }
+
+  function formatDeskTotalsDisplay() {
+    const { totalBRL, totalEUR, negotiableCount } = getDeskTotals();
+    const parts = [];
+    const altParts = [];
+
+    if (totalBRL > 0) {
+      if (state.currency === 'BRL') {
+        parts.push(formatMoney(totalBRL, 'BRL'));
+        altParts.push(`≈ ${formatMoney(totalBRL, 'USD')}`);
+      } else {
+        parts.push(formatMoney(totalBRL, 'USD'));
+        altParts.push(`≈ ${formatMoney(totalBRL, 'BRL')}`);
+      }
+    }
+
+    if (totalEUR > 0) {
+      const millions = Math.round(totalEUR / 1000000);
+      parts.push(`A partir de € ${millions} Mi`);
+      altParts.push(`Mín. ${formatEUR(totalEUR)}`);
+    }
+
+    if (parts.length === 0) {
+      return {
+        main: 'Valor a combinar',
+        alt: 'Cotação personalizada com a mesa redeoi.com'
+      };
+    }
+
+    if (negotiableCount > 0) {
+      altParts.push(`+ ${negotiableCount} ${negotiableCount > 1 ? 'itens' : 'item'} a combinar`);
+    }
+
+    return {
+      main: parts.join(' + '),
+      alt: altParts.join(' • ')
+    };
   }
 
   function updateDeskUI() {
@@ -316,7 +424,7 @@
       .map((entry) => {
         const asset = ASSETS.find((a) => a.id === entry.id);
         if (!asset) return '';
-        const subtotalBRL = asset.priceBRL * entry.qty;
+        const priceInfo = formatAssetPrice(asset, entry.qty);
         const intentOptions = asset.isCommodity
           ? ['Compra Spot / Contrato', 'Contrato Anual (12m)', 'Solicitar FCO / Amostra']
           : ['Solicitar Dossiê (NDA)', 'Proposta de Compra Direta', 'Parceria / Joint Venture'];
@@ -328,7 +436,7 @@
             <div class="desk-item__info">
               <div class="desk-item__code">${asset.id} • ${asset.categoryLabel}</div>
               <div class="desk-item__title">${asset.title}</div>
-              <div class="desk-item__price">${formatMoney(subtotalBRL)}</div>
+              <div class="desk-item__price">${priceInfo.main}</div>
             </div>
             <button type="button" class="desk-item__remove" data-desk-action="remove" data-id="${asset.id}" aria-label="Remover ativo">&times;</button>
           </div>
@@ -358,15 +466,10 @@
       })
       .join('');
 
-    const totalBRL = getDeskTotalBRL();
+    const totalsDisplay = formatDeskTotalsDisplay();
     els.summaryCount.textContent = `${state.desk.length} ativo(s) • ${totalItems} lote(s)`;
-    if (state.currency === 'BRL') {
-      els.summaryTotalMain.textContent = formatMoney(totalBRL, 'BRL');
-      els.summaryTotalAlt.textContent = `≈ ${formatMoney(totalBRL, 'USD')}`;
-    } else {
-      els.summaryTotalMain.textContent = formatMoney(totalBRL, 'USD');
-      els.summaryTotalAlt.textContent = `≈ ${formatMoney(totalBRL, 'BRL')}`;
-    }
+    els.summaryTotalMain.textContent = totalsDisplay.main;
+    els.summaryTotalAlt.textContent = totalsDisplay.alt;
   }
 
   // Modal de Dossiê do Ativo
@@ -374,6 +477,7 @@
     const asset = ASSETS.find((a) => a.id === assetId);
     if (!asset) return;
     const inDesk = isInDesk(asset.id);
+    const priceInfo = formatAssetPrice(asset, 1);
 
     els.assetModalBody.innerHTML = `
       <div class="asset-modal__media">
@@ -411,8 +515,8 @@
 
         <div class="asset-modal__cta">
           <div class="asset-modal__price">
-            <strong>${formatMoney(asset.priceBRL)}</strong>
-            <span>${asset.unitLabel} (≈ ${formatMoney(asset.priceBRL, state.currency === 'BRL' ? 'USD' : 'BRL')})</span>
+            <strong>${priceInfo.main}</strong>
+            <span>${priceInfo.modalSub}</span>
           </div>
           <button type="button" class="btn btn--primary" id="modalAddDeskBtn" data-id="${asset.id}">
             ${inDesk ? 'Abrir na Mesa de Operações' : '+ Adicionar à Mesa de Operações'}
@@ -478,12 +582,13 @@
     const phone = document.getElementById('buyerPhone').value.trim();
     const profile = document.getElementById('buyerProfile').value;
     const notes = document.getElementById('buyerNotes').value.trim();
-    const totalBRL = getDeskTotalBRL();
+    const totalsDisplay = formatDeskTotalsDisplay();
 
     const lines = [
       `PROTOCOLO DE INTERESSE — ${CONFIG.brandName.toUpperCase()}`,
       `Protocolo: ${protocolId}`,
       `Data: ${new Date().toLocaleString('pt-BR')}`,
+      `E-mail da Mesa: ${CONFIG.contactEmail}`,
       `--------------------------------------------------`,
       `INTERESSADO: ${name}${company ? ' (' + company + ')' : ''}`,
       `PERFIL: ${profile}`,
@@ -496,16 +601,17 @@
     state.desk.forEach((entry, idx) => {
       const asset = ASSETS.find((a) => a.id === entry.id);
       if (!asset) return;
+      const pInfo = formatAssetPrice(asset, entry.qty);
       lines.push(
         `${idx + 1}. [${asset.id}] ${asset.title}`,
         `   Modalidade: ${entry.intent} | Qtd: ${entry.qty} ${asset.orderUnit}`,
-        `   Valor Ref.: ${formatMoney(asset.priceBRL * entry.qty, 'BRL')} (${formatMoney(asset.priceBRL * entry.qty, 'USD')})`
+        `   Condição / Valor: ${pInfo.main}`
       );
     });
 
     lines.push(
       `--------------------------------------------------`,
-      `VOLUME TOTAL ESTIMADO: ${formatMoney(totalBRL, 'BRL')} (≈ ${formatMoney(totalBRL, 'USD')})`,
+      `RESUMO DE VOLUME: ${totalsDisplay.main} (${totalsDisplay.alt})`,
       notes ? `OBSERVAÇÕES: ${notes}` : ''
     );
 
@@ -674,11 +780,13 @@
     // Enviar via WhatsApp
     els.sendWhatsappDesk.addEventListener('click', () => {
       const name = document.getElementById('buyerName').value.trim() || 'Investidor';
-      const totalBRL = getDeskTotalBRL();
+      const totalsDisplay = formatDeskTotalsDisplay();
       const itemsText = state.desk
         .map((entry) => {
           const a = ASSETS.find((x) => x.id === entry.id);
-          return a ? `• ${a.id} — ${a.title} (${entry.qty}x | ${entry.intent})` : '';
+          if (!a) return '';
+          const pInfo = formatAssetPrice(a, entry.qty);
+          return `• ${a.id} — ${a.title} (${entry.qty}x | ${entry.intent} | ${pInfo.main})`;
         })
         .filter(Boolean)
         .join('\n');
@@ -687,7 +795,7 @@
         `Olá equipe *redeoi.com*! Meu nome é ${name}.`,
         `Tenho interesse nos seguintes ativos selecionados na vitrine:`,
         itemsText,
-        `Volume estimado: ${formatMoney(totalBRL, 'BRL')} (≈ ${formatMoney(totalBRL, 'USD')}).`,
+        `Resumo: ${totalsDisplay.main} (${totalsDisplay.alt}).`,
         `Aguardo retorno para NCNDA e próximos passos.`
       ].join('\n\n');
 
